@@ -70,6 +70,7 @@ class Product(db.Model):
     stock_qty = db.Column(db.Integer, nullable=False, default=0)
     reorder_level = db.Column(db.Integer, nullable=False, default=0)
     low_stock_alerted_at = db.Column(db.DateTime)
+    image_key = db.Column(db.String(255))
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
     updated_at = db.Column(
@@ -213,7 +214,7 @@ class SalesOrder(db.Model):
     created_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     order_date = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
     notes = db.Column(db.String(255))
-
+    invoice_key = db.Column(db.String(255))
     customer = db.relationship("Customer", back_populates="sales_orders")
     created_by = db.relationship("User")
     items = db.relationship(
@@ -223,6 +224,10 @@ class SalesOrder(db.Model):
     @property
     def total(self):
         return sum(item.line_total for item in self.items)
+
+    @property
+    def invoice_number(self):
+        return f"INV-{self.id:05d}"
 
     def __repr__(self):
         return f"<SalesOrder #{self.id}>"

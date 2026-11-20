@@ -1,4 +1,4 @@
-from flask import flash, redirect, render_template, request, url_for
+from flask import Response, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -16,6 +16,9 @@ from app.services.inventory import (
     receive_purchase_order,
     update_draft_quantities,
 )
+from app.services.invoices import build_invoice_pdf, store_invoice
+from app.services.notifications import send_invoice_email
+from app.services.storage import file_url, storage_enabled
 
 BLANK_PRODUCT = (0, "-- choose a product --")
 
@@ -83,6 +86,41 @@ def sale_detail(order_id):
     order = db.get_or_404(SalesOrder, order_id)
     return render_template("orders/sale_detail.html", order=order)
 
+@bp.route("/sales/<int:order_id>/invoice")
+@login_required
+def sale_invoice(order_id):
+    order = db.get_or_404(SalesOrder, order_id)
+    filename = f"{order.invoice_number}.pdf"
+
+    if storage_enabled():
+        try:
+            key = order.invoice_key or store_invoice(order)
+            return redirect(file_url(key, filename))
+        except Exception:
+            current_app.logger.exception("Could not use S3 for %s", order.invoice_number)
+
+    return Response(
+        build_invoice_pdf(order),
+        mimetype="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@bp.route("/sales/<int:order_id>/invoice/email", methods=["POST"])
+@login_required
+def email_invoice(order_id):
+    order = db.get_or_404(SalesOrder, order_id)
+    if not order.customer.email:
+        flash("This customer has no email address.", "danger")
+    else:
+        try:
+            send_invoice_email(order, build_invoice_pdf(order))
+        except Exception:
+            current_app.logger.exception("Invoice email failed")
+            flash("The invoice could not be emailed.", "danger")
+        else:
+            flash(f"Invoice sent to {order.customer.email}.", "success")
+    return redirect(url_for("orders.sale_detail", order_id=order.id))
 
 @bp.route("/purchases")
 @login_required

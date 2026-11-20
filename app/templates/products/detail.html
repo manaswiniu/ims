@@ -18,6 +18,10 @@
 
 <div class="row g-4">
   <div class="col-md-5">
+    {% set photo = image_url(product.image_key) %}
+    {% if photo %}
+      <img src="{{ photo }}" alt="{{ product.name }}" class="img-fluid rounded border mb-3" style="max-height: 260px;">
+    {% endif %}
     <dl class="row">
       <dt class="col-5">Category</dt><dd class="col-7">{{ product.category.name }}</dd>
       <dt class="col-5">Selling price</dt><dd class="col-7">{{ product.unit_price|money }}</dd>

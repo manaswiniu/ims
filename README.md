@@ -8,6 +8,8 @@ orders, with stock that always adds up.
 - Products, categories and suppliers, with a preferred supplier per product
 - Sales orders: take stock out in one locked transaction (all-or-nothing)
 - Purchase orders: stock goes up when marked received (can't be received twice)
+- Customers on every sale; staff can add them, only admins can deactivate them
+- Low-stock alerts: a product hitting its reorder level gets a draft purchase order for its preferred supplier
 - Stock ledger: every stock change has a `stock_movements` row
 - Low-stock dashboard with today's sales
 - `flask seed`: a demo hardware store with 60 days of history
@@ -48,17 +50,14 @@ FLUSH PRIVILEGES;
 
 ### 5. Create the tables
 
-If you already created the tables before Sprint 2, skip to
-"Upgrading an existing database" below.
+The initial migration is already in `migrations/versions/`, so just run it:
 
 ```bash
-flask db init                          # first time only: creates migrations/ (commit it)
-flask db migrate -m "initial schema"   # writes the migration from app/models.py
 flask db upgrade                       # creates the tables in ims_dev
 ```
 
-Have a quick look at the file in `migrations/versions/` before `upgrade`.
-Later, whenever `models.py` changes: `flask db migrate -m "..."` then `flask db upgrade`.
+Later, whenever `models.py` changes: `flask db migrate -m "..."`, have a look at
+the new file in `migrations/versions/`, then `flask db upgrade`.
 
 ### 6. Load data, then run
 
@@ -85,30 +84,6 @@ Open http://localhost:5000 and log in.
 To reset the demo before recording a walkthrough: `flask seed --reset`
 (this deletes **all** data in `ims_dev`).
 
-## Upgrading an existing database (Sprint 2)
-
-Only needed if you ran `flask db upgrade` before the Sprint 2 code.
-
-```bash
-flask db migrate -m "sprint 2: customers, low stock alerts, draft POs"
-```
-
-Open the new file in `migrations/versions/`. Alembic picks up the new
-columns, but it does **not** notice the new `draft` value in the purchase
-order status. Add this inside `upgrade()` yourself:
-
-```python
-op.alter_column(
-    "purchase_orders",
-    "status",
-    existing_type=sa.Enum("ordered", "received", "cancelled", name="po_status"),
-    type_=sa.Enum("draft", "ordered", "received", "cancelled", name="po_status"),
-    existing_nullable=False,
-)
-```
-
-Then `flask db upgrade`.
-
 ## Low-stock alerts and draft purchase orders
 
 1. A sale (or a negative stock adjustment) takes a product to its reorder
@@ -130,6 +105,21 @@ but no draft is created. The dashboard shows which low products are
 already on a draft or open order.
 
 
+## Running the tests
+
+The tests use the separate `ims_test` database from step 4, so set
+`TEST_DATABASE_URL` in `.env`, then:
+
+```bash
+pytest
+```
+
+The tables are dropped and recreated each run. Never point `TEST_DATABASE_URL`
+at `ims_dev`.
+
+The same tests run on GitHub on every push and pull request
+(`.github/workflows/tests.yml`).
+
 What they cover:
 - a sale reduces stock and writes one movement per line
 - a sale that's larger than stock raises an error and saves nothing
@@ -139,6 +129,10 @@ What they cover:
 - dropping to the reorder level flags the product once, drafts a PO, sends one alert
 - drafts must be placed before they can be received
 - staff can add customers but not deactivate them; inactive customers can't buy
+- two people selling the last items at the same time: only one sale goes through
+- purchase order screens: create, place, receive, cancel and edit a draft
+- admin-only screens for products, categories, suppliers and users
+- the dashboard shows low-stock products and their open orders
 
 ## How stock works (the important bit)
 
@@ -192,5 +186,6 @@ app/
   orders/                 sales and purchase orders
   templates/              base.html, _macros.html, one folder per blueprint
 tests/                    pytest suite (uses ims_test)
+.github/workflows/        runs the tests on GitHub
 ```
 

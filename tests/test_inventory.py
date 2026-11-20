@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import func
 
 from app.extensions import db
-from app.models import SalesOrder, StockMovement
+from app.models import PurchaseOrder, SalesOrder, StockMovement
 from app.services.inventory import (
     InsufficientStockError,
     InventoryError,
@@ -90,3 +90,16 @@ def test_adjustment_cannot_take_stock_below_zero(sample):
     with pytest.raises(InsufficientStockError):
         adjust_stock(sample.tape.id, -6, sample.admin.id, "Damaged")
     assert sample.tape.stock_qty == 5
+
+
+def test_purchase_order_with_an_inactive_product_is_refused(sample):
+    sample.tape.is_active = False
+    db.session.commit()
+
+    with pytest.raises(InventoryError):
+        create_purchase_order(
+            sample.supplier.id,
+            [(sample.hammer.id, 4, None), (sample.tape.id, 4, None)],
+            sample.admin.id,
+        )
+    assert count(PurchaseOrder) == 0

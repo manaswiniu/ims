@@ -1,4 +1,5 @@
-from flask import flash, redirect, render_template, request, url_for
+from flask import current_app,flash, redirect, render_template, request, url_for
+from app.services.storage import delete_image, storage_enabled, upload_image
 from flask_login import current_user, login_required
 from sqlalchemy.orm import joinedload
 
@@ -28,6 +29,19 @@ def _fill_product(product, form):
     product.cost_price = form.cost_price.data
     product.reorder_level = form.reorder_level.data
 
+def _attach_image(product, form):
+    field = getattr(form, "image", None)
+    file = field.data if field is not None else None
+    if not file:
+        return None
+    try:
+        key = upload_image(file)
+    except Exception:
+        current_app.logger.exception("Product image upload failed")
+        flash("The image could not be uploaded. The other changes were saved.", "warning")
+        return None
+    old_key, product.image_key = product.image_key, key
+    return old_key
 
 @bp.route("/products")
 @login_required
@@ -61,10 +75,13 @@ def product_detail(product_id):
 def new_product():
     form = NewProductForm()
     form.category_id.choices = _category_choices()
+    if not storage_enabled():
+        del form.image
 
     if form.validate_on_submit():
         product = Product(stock_qty=0)
         _fill_product(product, form)
+        _attach_image(product, form)
         db.session.add(product)
         db.session.commit()
 
@@ -82,10 +99,15 @@ def edit_product(product_id):
     product = db.get_or_404(Product, product_id)
     form = ProductForm(obj=product, editing_id=product.id)
     form.category_id.choices = _category_choices(current=product.category)
+    if not storage_enabled():
+        del form.image
 
     if form.validate_on_submit():
         _fill_product(product, form)
+        old_key = _attach_image(product, form)
         db.session.commit()
+        if old_key:
+            delete_image(old_key)
         flash(f"Product {product.sku} updated.", "success")
         return redirect(url_for("products.product_detail", product_id=product.id))
     return render_template("products/form.html", form=form, product=product)

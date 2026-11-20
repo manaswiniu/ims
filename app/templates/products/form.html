@@ -14,7 +14,7 @@
       </div>
     {% endif %}
 
-    <form method="post" novalidate>
+    <form method="post" enctype="multipart/form-data" novalidate>
       {{ form.hidden_tag() }}
       <div class="row">
         <div class="col-sm-4">{{ m.field(form.sku) }}</div>
@@ -22,6 +22,7 @@
       </div>
       {{ m.field(form.category_id) }}
       {{ m.field(form.description) }}
+      {% if form.image %}{{ m.field(form.image) }}{% endif %}
       <div class="row">
         <div class="col-sm-4">{{ m.field(form.unit_price) }}</div>
         <div class="col-sm-4">{{ m.field(form.cost_price) }}</div>

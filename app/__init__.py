@@ -43,6 +43,9 @@ def create_app(config_class=Config):
     def not_found(error):
         return render_template("errors/404.html"), 404
 
+    from app.services.storage import image_url
+    app.jinja_env.globals["image_url"] = image_url
+
     @app.template_filter("money")
     def money(value):
         return "" if value is None else f"{value:,.2f}"

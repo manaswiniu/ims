@@ -1,4 +1,5 @@
 from flask_wtf import FlaskForm
+from flask_wtf.file import FileAllowed, FileField
 from wtforms import (
     DecimalField,
     IntegerField,
@@ -55,6 +56,10 @@ class ProductForm(FlaskForm):
     )
     reorder_level = IntegerField(
         "Reorder level", default=0, validators=[InputRequired(), NumberRange(min=0)]
+    )
+    image = FileField(
+        "Product image",
+        validators=[FileAllowed(["jpg", "jpeg", "png", "webp"], "Use a jpg, png or webp image.")],
     )
     submit = SubmitField("Save")
 

@@ -15,6 +15,12 @@ class Config:
         for email in os.environ.get("LOW_STOCK_ALERT_EMAILS", "").split(",")
         if email.strip()
     ]
+    SES_SENDER = os.environ.get("SES_SENDER")
+    AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
+    S3_BUCKET = os.environ.get("S3_BUCKET")
+    SHOP_NAME = os.environ.get("SHOP_NAME", "IMS Store")
+    SHOP_ADDRESS = os.environ.get("SHOP_ADDRESS", "")
+    MAX_CONTENT_LENGTH = 5 * 1024 * 1024
 
 
 class TestConfig(Config):

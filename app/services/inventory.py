@@ -210,8 +210,8 @@ def create_purchase_order(supplier_id, lines, user_id, notes=None, when=None):
             if not quantity or quantity < 1:
                 raise InventoryError("Every line needs a quantity of at least 1.")
             product = db.session.get(Product, product_id)
-            if product is None:
-                raise InventoryError(f"Product #{product_id} doesn't exist.")
+            if product is None or not product.is_active:
+                raise InventoryError(f"Product #{product_id} doesn't exist or is inactive.")
             po.items.append(
                 PurchaseOrderItem(
                     product=product,
