@@ -16,7 +16,7 @@ def _client():
     return boto3.client(
         "s3",
         region_name=current_app.config["AWS_REGION"],
-        config=BotoConfig(signature_version="s3v4", s3={"addressing_style"="virtual"}),
+        config=BotoConfig(signature_version="s3v4", s3={"addressing_style":"virtual"}),
     )
 
 
