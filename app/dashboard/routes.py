@@ -9,6 +9,7 @@ from app.dashboard import bp
 from app.extensions import db
 from app.models import Product, ProductSupplier, PurchaseOrder, SalesOrder, SalesOrderItem
 from app.services.inventory import products_on_open_orders
+from app.services import reports
 
 
 @bp.route("/")
@@ -25,6 +26,7 @@ def index():
         .join(SalesOrderItem.sales_order)
         .where(SalesOrder.order_date >= start_of_today)
     )
+    month_total = reports.sales_totals(*reports.day_range(reports.month_start(), date.today()))[1]
     open_po_count = db.session.scalar(
         db.select(func.count(PurchaseOrder.id)).where(PurchaseOrder.status == "ordered")
     )
@@ -49,4 +51,5 @@ def index():
         draft_po_count=draft_po_count,
         low_stock=low_stock,
         on_order=on_order,
+        month_total=month_total,
     )

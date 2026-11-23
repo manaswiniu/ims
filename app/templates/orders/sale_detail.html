@@ -7,11 +7,7 @@
   <h1 class="h3 mb-0">Sale #{{ order.id }} <span class="text-muted small">{{ order.invoice_number }}</span></h1>
   <div>
     <a href="{{ url_for('orders.sale_invoice', order_id=order.id) }}" class="btn btn-sm btn-outline-primary">Download invoice</a>
-    {% if order.customer.email %}
-      {{ m.post_button(url_for('orders.email_invoice', order_id=order.id), "Email invoice") }}
-    {% else %}
-      <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="This customer has no email address">Email invoice</button>
-    {% endif %}
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#emailInvoice">Email invoice</button>
   </div>
 </div>
 
@@ -43,4 +39,24 @@
 </table>
 
 <a href="{{ url_for('orders.sales') }}">Back to sales</a>
+
+<div class="modal fade" id="emailInvoice" tabindex="-1" aria-labelledby="emailInvoiceLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" action="{{ url_for('orders.email_invoice', order_id=order.id) }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="emailInvoiceLabel">Email invoice {{ order.invoice_number }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <label for="invoiceEmail" class="form-label">Send to</label>
+        <input type="email" class="form-control" id="invoiceEmail" name="email" maxlength="255" placeholder="name@example.com" required>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Send invoice</button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}

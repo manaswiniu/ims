@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Reports - IMS{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">Reports</h1>
+
+<form method="get" class="row g-2 align-items-end mb-2">
+  <div class="col-auto">
+    <label for="from" class="form-label mb-0 small">From</label>
+    <input type="date" class="form-control" id="from" name="from" value="{{ first.isoformat() }}">
+  </div>
+  <div class="col-auto">
+    <label for="to" class="form-label mb-0 small">To</label>
+    <input type="date" class="form-control" id="to" name="to" value="{{ last.isoformat() }}">
+  </div>
+  <div class="col-auto">
+    <button type="submit" class="btn btn-primary">Apply</button>
+  </div>
+</form>
+<p class="small mb-4">
+  <a href="{{ url_for('reports.index') }}">This month</a> |
+  <a href="{{ url_for('reports.index', **{'from': thirty_days_ago.isoformat(), 'to': today.isoformat()}) }}">Last 30 days</a>
+</p>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-lg-3">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">Sales</div>
+      <div class="fs-3">{{ sales_total|money }}</div>
+      <div class="text-muted small">{{ sales_count }} order{{ '' if sales_count == 1 else 's' }}</div>
+    </div></div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">Average sale</div>
+      <div class="fs-3">{{ average_sale|money }}</div>
+    </div></div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">Purchases received</div>
+      <div class="fs-3">{{ purchase_total|money }}</div>
+      <div class="text-muted small">{{ purchase_count }} order{{ '' if purchase_count == 1 else 's' }}</div>
+    </div></div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">Sales minus purchases</div>
+      <div class="fs-3 {{ 'text-danger' if sales_total < purchase_total }}">{{ (sales_total - purchase_total)|money }}</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <h2 class="h5">Top products</h2>
+    {% if top_products %}
+      <table class="table table-sm align-middle">
+        <thead><tr><th>SKU</th><th>Product</th><th class="text-end">Units</th><th class="text-end">Revenue</th></tr></thead>
+        <tbody>
+          {% for row in top_products %}
+            <tr>
+              <td>{{ row.sku }}</td>
+              <td><a href="{{ url_for('products.product_detail', product_id=row.id) }}">{{ row.name }}</a></td>
+              <td class="text-end">{{ row.units }}</td>
+              <td class="text-end">{{ row.revenue|money }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="text-muted">No sales in this period.</p>
+    {% endif %}
+
+    <h2 class="h5 mt-4">Purchases by supplier</h2>
+    {% if suppliers %}
+      <table class="table table-sm align-middle">
+        <thead><tr><th>Supplier</th><th class="text-end">Orders</th><th class="text-end">Total</th></tr></thead>
+        <tbody>
+          {% for row in suppliers %}
+            <tr>
+              <td><a href="{{ url_for('suppliers.supplier_detail', supplier_id=row.id) }}">{{ row.name }}</a></td>
+              <td class="text-end">{{ row.orders }}</td>
+              <td class="text-end">{{ row.total|money }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="text-muted">No purchase orders were received in this period.</p>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-6">
+    <h2 class="h5">Sales by day</h2>
+    {% if daily %}
+      <table class="table table-sm align-middle">
+        <thead><tr><th>Date</th><th class="text-end">Orders</th><th class="text-end">Total</th></tr></thead>
+        <tbody>
+          {% for row in daily %}
+            <tr>
+              <td>{{ row.day }}</td>
+              <td class="text-end">{{ row.orders }}</td>
+              <td class="text-end">{{ row.total|money }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="text-muted">No sales in this period.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

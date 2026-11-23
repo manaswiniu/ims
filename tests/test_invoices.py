@@ -93,24 +93,46 @@ def test_invoice_falls_back_to_download_when_s3_fails(client, sale, s3_on, monke
     assert response.mimetype == "application/pdf"
 
 
-def test_invoice_email_is_sent_with_the_pdf(client, sale, aws, monkeypatch):
+def test_invoice_email_is_sent_to_the_typed_address(client, sale, aws, monkeypatch):
     monkeypatch.setitem(current_app.config, "SES_SENDER", "shop@example.com")
     login(client, "staff")
-    response = client.post(f"/sales/{sale.id}/invoice/email", follow_redirects=True)
+    response = client.post(
+        f"/sales/{sale.id}/invoice/email",
+        data={"email": " typed@example.com "},
+        follow_redirects=True,
+    )
 
-    assert b"Invoice sent to walkin@example.com." in response.data
+    assert b"Invoice sent to typed@example.com." in response.data
     assert len(aws.emails) == 1
     source, destinations, raw = aws.emails[0]
     assert source == "shop@example.com"
-    assert destinations == ["walkin@example.com"]
+    assert destinations == ["typed@example.com"]
     assert sale.invoice_number.encode() in raw
 
 
-def test_invoice_email_needs_a_customer_email(client, sample, aws, monkeypatch):
+def test_invoice_email_works_for_a_customer_without_email(client, sample, aws, monkeypatch):
     monkeypatch.setitem(current_app.config, "SES_SENDER", "shop@example.com")
     order = create_sale(sample.customer.id, [(sample.hammer.id, 1)], sample.admin.id)
     login(client, "staff")
-    response = client.post(f"/sales/{order.id}/invoice/email", follow_redirects=True)
+    client.post(f"/sales/{order.id}/invoice/email", data={"email": "buyer@example.com"})
 
-    assert b"This customer has no email address." in response.data
+    assert [destinations for _, destinations, _ in aws.emails] == [["buyer@example.com"]]
+
+
+@pytest.mark.parametrize("address", ["", "   ", "nope", "a@b", "two words@example.com"])
+def test_invoice_email_rejects_a_bad_address(client, sale, aws, address):
+    login(client, "staff")
+    response = client.post(
+        f"/sales/{sale.id}/invoice/email", data={"email": address}, follow_redirects=True
+    )
+
+    assert b"Enter a valid email address." in response.data
     assert aws.emails == []
+
+
+def test_sale_page_asks_for_the_address(client, sale):
+    login(client, "staff")
+    page = client.get(f"/sales/{sale.id}").get_data(as_text=True)
+
+    assert 'name="email"' in page
+    assert "walkin@example.com" not in page

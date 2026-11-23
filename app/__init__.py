@@ -10,7 +10,8 @@ def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
     app.logger.setLevel(logging.INFO)
-
+    from app.services.monitoring import configure_cloudwatch
+    configure_cloudwatch(app)
     db.init_app(app)
     migrate.init_app(app, db)
     login_manager.init_app(app)
@@ -24,6 +25,7 @@ def create_app(config_class=Config):
     from app.orders import bp as orders_bp
     from app.products import bp as products_bp
     from app.suppliers import bp as suppliers_bp
+    from app.reports import bp as reports_bp
 
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(auth_bp, url_prefix="/auth")
@@ -31,9 +33,20 @@ def create_app(config_class=Config):
     app.register_blueprint(suppliers_bp, url_prefix="/suppliers")
     app.register_blueprint(customers_bp, url_prefix="/customers")
     app.register_blueprint(orders_bp)
+    app.register_blueprint(reports_bp)
 
     from app.cli import register_commands
     register_commands(app)
+
+    @app.route("/health")
+    def health():
+        try:
+            db.session.execute(db.text("SELECT 1"))
+        except Exception:
+            app.logger.exception("Health check failed")
+            return {"status": "database unavailable"}, 503
+        return {"status": "ok"}
+
 
     @app.errorhandler(403)
     def forbidden(error):

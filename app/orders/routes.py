@@ -1,3 +1,5 @@
+import re
+
 from flask import Response, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy.orm import joinedload, selectinload
@@ -21,6 +23,7 @@ from app.services.notifications import send_invoice_email
 from app.services.storage import file_url, storage_enabled
 
 BLANK_PRODUCT = (0, "-- choose a product --")
+EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
 def _active_products():
@@ -75,6 +78,7 @@ def new_sale():
         except InventoryError as error:
             flash(str(error), "danger")
         else:
+            current_app.logger.info("Sale #%s recorded by %s", order.id, current_user.username)
             flash(f"Sale #{order.id} recorded.", "success")
             return redirect(url_for("orders.sale_detail", order_id=order.id))
     return render_template("orders/sale_form.html", form=form, has_customers=bool(customers))
@@ -110,16 +114,17 @@ def sale_invoice(order_id):
 @login_required
 def email_invoice(order_id):
     order = db.get_or_404(SalesOrder, order_id)
-    if not order.customer.email:
-        flash("This customer has no email address.", "danger")
+    recipient = request.form.get("email", "").strip()
+    if not EMAIL_PATTERN.match(recipient):
+        flash("Enter a valid email address.", "danger")
     else:
         try:
-            send_invoice_email(order, build_invoice_pdf(order))
+            send_invoice_email(order, build_invoice_pdf(order), recipient)
         except Exception:
             current_app.logger.exception("Invoice email failed")
             flash("The invoice could not be emailed.", "danger")
         else:
-            flash(f"Invoice sent to {order.customer.email}.", "success")
+            flash(f"Invoice sent to {recipient}.", "success")
     return redirect(url_for("orders.sale_detail", order_id=order.id))
 
 @bp.route("/purchases")
@@ -186,6 +191,7 @@ def receive_purchase(po_id):
     except InventoryError as error:
         flash(str(error), "danger")
     else:
+        current_app.logger.info("Purchase order #%s received by %s", po_id, current_user.username)
         flash(f"Purchase order #{po_id} received. Stock updated.", "success")
     return redirect(url_for("orders.purchase_detail", po_id=po_id))
 

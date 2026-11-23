@@ -23,6 +23,18 @@
   </div>
   <div class="col-sm-6 col-lg">
     <div class="card"><div class="card-body">
+      <div class="text-muted small">Sales this month</div>
+      <div class="fs-3">
+        {% if current_user.is_admin %}
+          <a href="{{ url_for('reports.index') }}" class="text-decoration-none">{{ month_total|money }}</a>
+        {% else %}
+          {{ month_total|money }}
+        {% endif %}
+      </div>
+    </div></div>
+  </div>
+  <div class="col-sm-6 col-lg">
+    <div class="card"><div class="card-body">
       <div class="text-muted small">Low-stock products</div>
       <div class="fs-3 {{ 'text-danger' if low_stock }}">{{ low_stock|length }}</div>
     </div></div>

@@ -18,6 +18,7 @@ class Config:
     SES_SENDER = os.environ.get("SES_SENDER")
     AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
     S3_BUCKET = os.environ.get("S3_BUCKET")
+    CLOUDWATCH_LOG_GROUP = os.environ.get("CLOUDWATCH_LOG_GROUP")
     SHOP_NAME = os.environ.get("SHOP_NAME", "IMS Store")
     SHOP_ADDRESS = os.environ.get("SHOP_ADDRESS", "")
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024
@@ -28,3 +29,4 @@ class TestConfig(Config):
     SECRET_KEY = "test-only-secret-key"
     WTF_CSRF_ENABLED = False
     SQLALCHEMY_DATABASE_URI = os.environ.get("TEST_DATABASE_URL")
+    CLOUDWATCH_LOG_GROUP = None
