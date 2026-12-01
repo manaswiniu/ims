@@ -1,5 +1,7 @@
+import csv
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from io import StringIO
 
 import pytest
 
@@ -127,3 +129,93 @@ def test_dashboard_shows_the_month_total_and_links_admins_to_reports(client, his
     assert "Sales this month" in staff_page and "50.97" in staff_page
     assert 'href="/reports"' not in staff_page
     assert 'href="/reports"' in admin_page
+
+
+def test_report_export_requires_admin(client, sample):
+    anon = client.get("/reports/export")
+    assert anon.status_code == 302
+    assert "/auth/login" in anon.headers["Location"]
+
+    login(client, "staff")
+    assert client.get("/reports/export").status_code == 403
+
+
+def test_report_export_full_csv_matches_filtered_range(client, history):
+    login(client, "admin")
+    today = date.today().isoformat()
+    month_start = reports.month_start().isoformat()
+
+    response = client.get(f"/reports/export?from={month_start}&to={today}")
+    assert response.status_code == 200
+    assert response.mimetype == "text/csv"
+    assert f'filename="ims-report_{month_start}_to_{today}.csv"' in response.headers["Content-Disposition"]
+
+    rows = list(csv.reader(StringIO(response.get_data(as_text=True))))
+    assert ["Report period", month_start, today] in rows
+    assert ["Sales", "50.97", "1"] in rows
+    assert ["Purchases received", "38.00", "1"] in rows
+    assert ["HT-001", "Claw Hammer", "2", "37.98"] in rows
+    assert ["Northline Tool Supply", "1", "38.00"] in rows
+
+    older_from = (SIXTY_DAYS_AGO - timedelta(days=1)).date().isoformat()
+    wider = client.get(f"/reports/export?from={older_from}&to={today}")
+    wider_rows = list(csv.reader(StringIO(wider.get_data(as_text=True))))
+    assert ["Sales", "69.96", "2"] in wider_rows
+    assert ["HT-001", "Claw Hammer", "3", "56.97"] in wider_rows
+
+
+def test_report_export_individual_sections_csv(client, history):
+    login(client, "admin")
+    today = date.today().isoformat()
+    month_start = reports.month_start().isoformat()
+
+    products_resp = client.get(f"/reports/export?from={month_start}&to={today}&section=products")
+    assert products_resp.status_code == 200
+    assert "ims-top-products_" in products_resp.headers["Content-Disposition"]
+    product_rows = list(csv.reader(StringIO(products_resp.get_data(as_text=True))))
+    assert product_rows[0] == ["SKU", "Product", "Units", "Revenue"]
+    assert product_rows[1][0] == "HT-001"
+    assert product_rows[2][0] == "HT-002"
+
+    daily_resp = client.get(f"/reports/export?from={month_start}&to={today}&section=daily")
+    assert daily_resp.status_code == 200
+    daily_rows = list(csv.reader(StringIO(daily_resp.get_data(as_text=True))))
+    assert daily_rows[0] == ["Date", "Orders", "Total"]
+    assert daily_rows[1][1:] == ["1", "50.97"]
+
+    suppliers_resp = client.get(f"/reports/export?from={month_start}&to={today}&section=suppliers")
+    assert suppliers_resp.status_code == 200
+    supplier_rows = list(csv.reader(StringIO(suppliers_resp.get_data(as_text=True))))
+    assert supplier_rows == [
+        ["Supplier", "Orders", "Total"],
+        ["Northline Tool Supply", "1", "38.00"],
+    ]
+
+
+def test_report_export_pdf_downloads_filtered_report(client, history):
+    login(client, "admin")
+    today = date.today().isoformat()
+    month_start = reports.month_start().isoformat()
+
+    response = client.get(f"/reports/export?from={month_start}&to={today}&format=pdf")
+    assert response.status_code == 200
+    assert response.mimetype == "application/pdf"
+    assert response.data.startswith(b"%PDF")
+    assert f'filename="ims-report_{month_start}_to_{today}.pdf"' in response.headers["Content-Disposition"]
+
+
+def test_report_export_rejects_unknown_format_or_section(client, sample):
+    login(client, "admin")
+    assert client.get("/reports/export?format=xlsx").status_code == 400
+    assert client.get("/reports/export?section=unknown").status_code == 400
+
+
+def test_reports_page_links_export_with_applied_filter(client, history):
+    login(client, "admin")
+    first = (SIXTY_DAYS_AGO - timedelta(days=1)).date().isoformat()
+    today = date.today().isoformat()
+    page = client.get(f"/reports?from={first}&to={today}").get_data(as_text=True)
+
+    assert f"/reports/export?from={first}&amp;to={today}" in page
+    assert "Download CSV" in page
+    assert "Full report (PDF)" in page
